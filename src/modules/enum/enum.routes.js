@@ -25,7 +25,12 @@ function taoXmlCacGiaTri(danhSach) {
 }
 
 function guiXml(res, statusCode, noiDung) {
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${noiDung}`;
+    const trace = escapeXml(res.locals.trace || '');
+    const noiDungCoTrace = noiDung.replace(
+        '</ResponseMsg>',
+        `<trace>${trace}</trace>\n</ResponseMsg>`
+    );
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n${noiDungCoTrace}`;
 
     return res
         .status(statusCode)

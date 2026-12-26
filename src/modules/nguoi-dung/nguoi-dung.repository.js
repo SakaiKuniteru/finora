@@ -32,7 +32,7 @@ const cotTheoKey = {
 
     ngonNgu: 'ngon_ngu',
     muiGio: 'mui_gio',
-    loaiTien: 'dong_tien_mac_dinh',
+    dongTienMacDinh: 'dong_tien_mac_dinh',
     trangThai: 'trang_thai'
 };
 
@@ -132,7 +132,7 @@ async function taoNguoiDung(duLieu) {
 
         ngonNgu: dong.ngon_ngu,
         muiGio: dong.mui_gio,
-        loaiTien: dong.dong_tien_mac_dinh,
+        dongTienMacDinh: dong.dong_tien_mac_dinh,
         trangThai: dong.trang_thai,
 
         thoiGianTao: dong.thoi_gian_tao,

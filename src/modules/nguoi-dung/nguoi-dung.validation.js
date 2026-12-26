@@ -1,17 +1,39 @@
 const { z } = require('zod');
 const { enums } = require('../enum/enum.data');
 
-function lonHon14Tuoi(ngaySinh) {
-    const [nam, thang, ngay] = ngaySinh.split('-').map(Number);
-    const hienTai = new Date();
+const dinhDangNgayHienTai = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+});
 
-    const moc14Tuoi = Date.UTC(
-        hienTai.getUTCFullYear() - 14,
-        hienTai.getUTCMonth(),
-        hienTai.getUTCDate()
+function ngaySinhTruocMocTuoi(ngaySinh, tuoi) {
+    const [namSinh, thangSinh, ngaySinhTrongThang] =
+        ngaySinh.split('-').map(Number);
+    const cacPhanNgayHienTai = Object.fromEntries(
+        dinhDangNgayHienTai.formatToParts(new Date())
+            .map(({ type, value }) => [type, value])
     );
+    const namHienTai = Number(cacPhanNgayHienTai.year);
+    const thangHienTai = Number(cacPhanNgayHienTai.month);
+    const ngayHienTai = Number(cacPhanNgayHienTai.day);
+    const namMoc = namHienTai - tuoi;
+    const ngayToiDaTrongThangMoc = new Date(
+        Date.UTC(namMoc, thangHienTai, 0)
+    ).getUTCDate();
+    const ngayMoc = Math.min(ngayHienTai, ngayToiDaTrongThangMoc);
 
-    return Date.UTC(nam, thang - 1, ngay) < moc14Tuoi;
+    return Date.UTC(namSinh, thangSinh - 1, ngaySinhTrongThang) <
+        Date.UTC(namMoc, thangHienTai - 1, ngayMoc);
+}
+
+function lonHon14Tuoi(ngaySinh) {
+    return ngaySinhTruocMocTuoi(ngaySinh, 14);
+}
+
+function khongVuotQua200Tuoi(ngaySinh) {
+    return !ngaySinhTruocMocTuoi(ngaySinh, 200);
 }
 
 const hoTenSchema = z.string()
@@ -36,9 +58,43 @@ const usernameSchema = z.string()
             .min(3, 'Username phải có ít nhất 3 ký tự')
             .max(50)
             .regex(
-                /^(?=.*\p{L})[\p{L}\p{N}_]+$/u,
-                'Username chỉ được gồm chữ, số và dấu gạch dưới; không được chỉ là số'
+                /^(?=.*\p{L})[\p{L}\p{N}._]+$/u,
+                'Username chỉ được gồm chữ, số, dấu chấm và dấu gạch dưới; không được chỉ là số'
             )
+    );
+
+const matKhauSchema = z.string()
+    .pipe(
+        z.string().regex(
+            /^(?=.*\p{Lu})(?=.*\p{Ll})(?=.*\p{N})(?=.*[^\p{L}\p{N}\s])[\s\S]+$/u,
+            'Mật khẩu phải gồm chữ hoa, chữ thường, số và ký tự đặc biệt'
+        )
+    )
+    .pipe(
+        z.string()
+            .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
+            .max(128, 'Mật khẩu không được dài quá 128 ký tự')
+    );
+
+const ngaySinhSchema = z.string({
+    error: 'Ngày sinh phải có định dạng YYYY-MM-DD'
+})
+    .pipe(
+        z.iso.date({
+            error: 'Ngày sinh phải có định dạng YYYY-MM-DD'
+        })
+    )
+    .pipe(
+        z.string().refine(
+            lonHon14Tuoi,
+            'Người đăng ký phải trên 14 tuổi'
+        )
+    )
+    .pipe(
+        z.string().refine(
+            khongVuotQua200Tuoi,
+            'Tuổi người đăng ký không được vượt quá 200 tuổi'
+        )
     );
 
 const soDienThoaiSchema = z.string()
@@ -79,9 +135,7 @@ const dangKySchema = z.object({
     // Bảy trường bắt buộc
     hoTen: hoTenSchema,
     username: usernameSchema,
-    password: z.string()
-        .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
-        .max(128),
+    password: matKhauSchema,
 
     // Dùng key email, không phải "emai"
     email: z.string()
@@ -92,12 +146,7 @@ const dangKySchema = z.object({
 
     soDienThoai: soDienThoaiSchema,
 
-    ngaySinh: z.iso.date({
-        error: 'Ngày sinh phải có định dạng YYYY-MM-DD'
-    }).refine(
-        lonHon14Tuoi,
-        'Người đăng ký phải trên 14 tuổi'
-    ),
+    ngaySinh: ngaySinhSchema,
 
     gioiTinh: enumBatBuoc(enums.gioiTinh, 'Giới tính'),
 
@@ -137,10 +186,12 @@ const dangKySchema = z.object({
     // )
 }).strict();
 
-const kenhOtpSchema = z.enum(['email', 'sms', 'zalo']);
+const loaiOtpSchema = z.enum(
+    enums.loaiOtp.map((muc) => muc.value)
+);
 
 const xacThucOtpSchema = z.object({
-    kenh: kenhOtpSchema,
+    kenh: loaiOtpSchema,
     maOtp: z.string().regex(/^\d{6}$/, 'OTP phải gồm 6 chữ số')
 }).strict();
 
@@ -174,24 +225,29 @@ const themThongTinSchema = dangKySchema.pick({
     muiGio: true,
     dongTienMacDinh: true
 }).partial().strict().refine(
-    (duLieu) => Object.keys(duLieu).length > 0,
+    (duLieu) => Object.values(duLieu).some((giaTri) => giaTri !== undefined),
     'Cần gửi ít nhất một thông tin hồ sơ'
 );
 
 const doiThongTinDangNhapSchema = z.object({
     username: dangKySchema.shape.username.optional(),
-    password: dangKySchema.shape.password.optional(),
     email: dangKySchema.shape.email.optional(),
     soDienThoai: dangKySchema.shape.soDienThoai.optional(),
 
     matKhauHienTai: z.string().min(1),
-    kenhOtp: z.enum(['email', 'sms', 'zalo'])
+    loaiOtp: loaiOtpSchema
 }).strict().refine(
     (duLieu) =>
-        ['username', 'password', 'email', 'soDienThoai']
+        ['username', 'email', 'soDienThoai']
             .filter((key) => duLieu[key] !== undefined).length === 1,
     'Mỗi lần chỉ được thay đổi một thông tin đăng nhập'
 );
+
+const doiMatKhauSchema = z.object({
+    matKhauHienTai: z.string().min(1).max(128),
+    matKhauMoi: dangKySchema.shape.password,
+    loaiOtp: loaiOtpSchema
+}).strict();
 
 const xacThucDoiThongTinSchema = z.object({
     maOtp: z.string().regex(/^\d{6}$/, 'OTP phải gồm 6 chữ số')
@@ -199,10 +255,12 @@ const xacThucDoiThongTinSchema = z.object({
 
 module.exports = {
     dangKySchema,
-    kenhOtpSchema,
+    loaiOtpSchema,
     xacThucOtpSchema,
     dangNhapSchema,
+    soDienThoaiSchema,
     themThongTinSchema,
     doiThongTinDangNhapSchema,
+    doiMatKhauSchema,
     xacThucDoiThongTinSchema
 };

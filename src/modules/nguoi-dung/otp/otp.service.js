@@ -1,6 +1,12 @@
 const crypto = require('node:crypto');
-const otpRepository = require('./nguoi-dung.otp.repository');
-const otpSender = require('./nguoi-dung.otp.sender');
+const otpRepository = require('./otp.repository');
+const otpSender = require('./otp.sender');
+
+const kenhGuiTheoEnum = {
+    '10': 'email',
+    '20': 'sms',
+    '30': 'zalo'
+};
 
 function taoLoi(message, statusCode) {
     const loi = new Error(message);
@@ -20,7 +26,7 @@ function bamOtp(nguoiDungId, kenh, maOtp) {
 }
 
 async function guiOtp(nguoiDungId, kenh) {
-    if (!['email', 'sms', 'zalo'].includes(kenh)) {
+    if (!kenhGuiTheoEnum[kenh]) {
         throw taoLoi('Kênh OTP không hợp lệ', 400);
     }
 
@@ -28,11 +34,12 @@ async function guiOtp(nguoiDungId, kenh) {
         nguoiDungId
     );
 
-    if (!user || user.trang_thai !== 'cho_xac_minh') {
+    if (!user || user.trang_thai !== '10') {
         throw taoLoi('Tài khoản không tồn tại hoặc không chờ xác minh', 404);
     }
 
-    const den = kenh === 'email' ? user.email : user.so_dien_thoai;
+    const kenhGui = kenhGuiTheoEnum[kenh];
+    const den = kenh === '10' ? user.email : user.so_dien_thoai;
 
     if (!den) {
         throw taoLoi('Tài khoản thiếu thông tin nhận OTP', 400);
@@ -43,8 +50,8 @@ async function guiOtp(nguoiDungId, kenh) {
 
     const maOtpHash = bamOtp(nguoiDungId, kenh, maOtp);
 
-    // Lưu trước để khóa cooldown; mã cũ bị thay thế khi gửi lại.
-    await otpRepository.luuOtpMoi({
+    // Lưu tạm để giữ khóa theo tài khoản; sẽ phục hồi nếu provider gửi lỗi.
+    const otpCu = await otpRepository.luuOtpMoi({
         nguoiDungId,
         kenh,
         maOtpHash
@@ -52,15 +59,32 @@ async function guiOtp(nguoiDungId, kenh) {
 
     try {
         await otpSender.guiOtp({
-            kenh,
+            kenh: kenhGui,
             den,
             maOtp,
             nguoiDungId
         });
     } catch (error) {
+        try {
+            await otpRepository.phucHoiOtpSauGuiThatBai({
+                nguoiDungId,
+                maOtpHash,
+                otpCu
+            });
+        } catch (loiPhucHoi) {
+            console.error(JSON.stringify({
+                suKien: 'otp_send_rollback_failed',
+                nguoiDungId,
+                code: loiPhucHoi.code,
+                message: loiPhucHoi.message
+            }));
+        }
+
         if (!error.statusCode) error.statusCode = 502;
         throw error;
     }
+
+    await otpRepository.xacNhanGuiOtp({ nguoiDungId, maOtpHash });
 
     return {
         nguoiDungId,
@@ -86,7 +110,7 @@ async function xacThucOtp(nguoiDungId, kenh, maOtp) {
     }
 
     const maOtpHash = bamOtp(nguoiDungId, kenh, maOtp);
-    const hashCu = Buffer.from(otp.ma_otp_hash, 'hex');
+    const hashCu = Buffer.from(otp.ma_otp_hash.trim(), 'hex');
     const hashMoi = Buffer.from(maOtpHash, 'hex');
 
     if (

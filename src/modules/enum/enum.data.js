@@ -20,10 +20,10 @@ const enums = {
         { value: '20', name: 'SMS' },
         { value: '30', name: 'Zalo' }
     ],
-    
+
     loaiGiayTo: [
-        { value: '10', name: 'CCCD' },
-        { value: '20', name: 'CMND' },
+        { value: '10', name: 'Căn cước công dân' },
+        { value: '20', name: 'Chứng minh nhân dân' },
         { value: '30', name: 'Hộ chiếu' },
         { value: '40', name: 'Giấy phép lái xe' },
         { value: '50', name: 'Bảo hiểm xã hội' },

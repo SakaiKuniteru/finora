@@ -1,5 +1,5 @@
 const crypto = require('node:crypto');
-const pool = require('../../config/database');
+const pool = require('../../../config/database');
 
 async function batBuocDangNhap(req, res, next) {
     const authorization = req.get('authorization') || '';
@@ -30,7 +30,8 @@ async function batBuocDangNhap(req, res, next) {
                ON u.id = p.nguoi_dung_id
              WHERE p.token_hash = $1
                AND p.het_han_luc > NOW()
-               AND u.trang_thai = 'hoat_dong'`,
+               AND u.trang_thai = '20'
+               AND u.thoi_gian_xoa IS NULL`,
             [tokenHash]
         );
 

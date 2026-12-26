@@ -1,4 +1,4 @@
-const pool = require('../../config/database');
+const pool = require('../../../config/database');
 
 async function layAccessToken() {
     if (!process.env.ZBS_APP_ID || !process.env.ZBS_APP_SECRET) {

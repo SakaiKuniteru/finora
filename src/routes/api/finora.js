@@ -7,12 +7,13 @@ const router = express.Router();
 router.get('/', (req, res) => {
     res.json({
         ungDung: 'Finora',
-        trangThai: 'hoat_dong',
+        trangThai: '20',
+        tenTrangThai: 'Hoạt động',
         api: '/api/finora'
     });
 });
 
 router.use('/enums', enumRoutes);
-router.use('/nguoi-dung', nguoiDungRoutes);
+router.use('/', nguoiDungRoutes);
 
 module.exports = router;

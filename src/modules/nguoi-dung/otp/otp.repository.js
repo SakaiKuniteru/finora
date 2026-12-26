@@ -1,4 +1,4 @@
-const pool = require('../../config/database');
+const pool = require('../../../config/database');
 
 function taoLoi(message, statusCode) {
     const loi = new Error(message);
@@ -40,12 +40,14 @@ async function luuOtpMoi({
             throw taoLoi('Không tìm thấy tài khoản', 404);
         }
 
-        if (nguoiDung.rows[0].trang_thai !== 'cho_xac_minh') {
+        if (nguoiDung.rows[0].trang_thai !== '10') {
             throw taoLoi('Tài khoản không còn chờ xác minh', 409);
         }
 
         const otpCu = await client.query(
-            `SELECT gui_luc_cuoi
+            `SELECT kenh, ma_otp_hash, het_han_luc, gui_luc_cuoi,
+                    so_lan_nhap_sai, xac_thuc_luc,
+                    thoi_gian_tao, thoi_gian_cap_nhat
              FROM nguoi_dung_otp
              WHERE nguoi_dung_id = $1
              FOR UPDATE`,
@@ -96,12 +98,65 @@ async function luuOtpMoi({
         );
 
         await client.query('COMMIT');
+        return otpCu.rows[0] || null;
     } catch (error) {
         await client.query('ROLLBACK');
         throw error;
     } finally {
         client.release();
     }
+}
+
+async function xacNhanGuiOtp({ nguoiDungId, maOtpHash }) {
+    await pool.query(
+        `UPDATE nguoi_dung_otp
+         SET gui_luc_cuoi = NOW(),
+             het_han_luc = NOW() + INTERVAL '10 minutes',
+             thoi_gian_cap_nhat = NOW()
+         WHERE nguoi_dung_id = $1 AND ma_otp_hash = $2
+           AND xac_thuc_luc IS NULL`,
+        [nguoiDungId, maOtpHash]
+    );
+}
+
+async function phucHoiOtpSauGuiThatBai({
+    nguoiDungId,
+    maOtpHash,
+    otpCu
+}) {
+    if (!otpCu) {
+        await pool.query(
+            `DELETE FROM nguoi_dung_otp
+             WHERE nguoi_dung_id = $1 AND ma_otp_hash = $2`,
+            [nguoiDungId, maOtpHash]
+        );
+        return;
+    }
+
+    await pool.query(
+        `UPDATE nguoi_dung_otp
+         SET kenh = $3,
+             ma_otp_hash = $4,
+             het_han_luc = $5,
+             gui_luc_cuoi = $6,
+             so_lan_nhap_sai = $7,
+             xac_thuc_luc = $8,
+             thoi_gian_tao = $9,
+             thoi_gian_cap_nhat = $10
+         WHERE nguoi_dung_id = $1 AND ma_otp_hash = $2`,
+        [
+            nguoiDungId,
+            maOtpHash,
+            otpCu.kenh,
+            otpCu.ma_otp_hash,
+            otpCu.het_han_luc,
+            otpCu.gui_luc_cuoi,
+            otpCu.so_lan_nhap_sai,
+            otpCu.xac_thuc_luc,
+            otpCu.thoi_gian_tao,
+            otpCu.thoi_gian_cap_nhat
+        ]
+    );
 }
 
 async function layOtp(nguoiDungId) {
@@ -164,23 +219,23 @@ async function xacThucVaKichHoat({
 
         const capNhatNguoiDung = await client.query(
             `UPDATE nguoi_dung
-             SET trang_thai = 'hoat_dong',
+             SET trang_thai = '20',
                  email_da_xac_minh =
-                    CASE WHEN $2 = 'email'
+                    CASE WHEN $2 = '10'
                          THEN TRUE ELSE email_da_xac_minh END,
                  thoi_gian_xac_minh_email =
-                    CASE WHEN $2 = 'email'
+                    CASE WHEN $2 = '10'
                          THEN NOW() ELSE thoi_gian_xac_minh_email END,
                  so_dien_thoai_da_xac_minh =
-                    CASE WHEN $2 IN ('sms', 'zalo')
+                    CASE WHEN $2 IN ('20', '30')
                          THEN TRUE ELSE so_dien_thoai_da_xac_minh END,
                  thoi_gian_xac_minh_so_dien_thoai =
-                    CASE WHEN $2 IN ('sms', 'zalo')
+                    CASE WHEN $2 IN ('20', '30')
                          THEN NOW()
                          ELSE thoi_gian_xac_minh_so_dien_thoai END,
                  thoi_gian_cap_nhat = NOW()
              WHERE id = $1
-               AND trang_thai = 'cho_xac_minh'
+               AND trang_thai = '10'
              RETURNING id, trang_thai, email_da_xac_minh,
                        so_dien_thoai_da_xac_minh,
                        thoi_gian_tao, thoi_gian_cap_nhat`,
@@ -205,6 +260,8 @@ async function xacThucVaKichHoat({
 module.exports = {
     layNguoiDungDangChoXacMinh,
     luuOtpMoi,
+    xacNhanGuiOtp,
+    phucHoiOtpSauGuiThatBai,
     layOtp,
     tangSoLanNhapSai,
     xacThucVaKichHoat
