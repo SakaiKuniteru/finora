@@ -70,30 +70,21 @@ CREATE TABLE nguoi_dung (
     chuc_vu VARCHAR(150),
 
     -- 6. THIẾT LẬP CÁ NHÂN
-    ngon_ngu VARCHAR(10) NOT NULL DEFAULT 'vi',
+    ngon_ngu VARCHAR(10) NOT NULL DEFAULT '10',
     mui_gio VARCHAR(50) NOT NULL DEFAULT 'Asia/Ho_Chi_Minh',
-    dong_tien_mac_dinh VARCHAR(3) NOT NULL DEFAULT 'VND',
+    dong_tien_mac_dinh VARCHAR(3) NOT NULL DEFAULT '10',
 
     -- 7. THÔNG TIN HỆ THỐNG
-    trang_thai VARCHAR(20) NOT NULL DEFAULT 'hoat_dong',
+    trang_thai VARCHAR(20) NOT NULL DEFAULT '20',
 
     thoi_gian_tao TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     thoi_gian_cap_nhat TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     thoi_gian_xoa TIMESTAMPTZ,
 
     -- 8. RÀNG BUỘC
-    CONSTRAINT ck_nguoi_dung_trang_thai
-        CHECK (trang_thai IN (
-            'hoat_dong',
-            'tam_khoa',
-            'ngung_hoat_dong'
-        )),
+    
 
-    CONSTRAINT ck_nguoi_dung_gioi_tinh
-        CHECK (
-            gioi_tinh IS NULL
-            OR gioi_tinh IN ('nam', 'nu', 'khac')
-        ),
+    
 
     CONSTRAINT ck_nguoi_dung_ngay_sinh
         CHECK (
@@ -186,7 +177,7 @@ CREATE TABLE nguoi_dung_giay_to (
     la_mac_dinh BOOLEAN NOT NULL DEFAULT FALSE,
 
     trang_thai_xac_minh VARCHAR(30)
-        NOT NULL DEFAULT 'chua_xac_minh',
+        NOT NULL DEFAULT '10',
 
     thoi_gian_xac_minh TIMESTAMPTZ,
 
@@ -202,29 +193,10 @@ CREATE TABLE nguoi_dung_giay_to (
         REFERENCES nguoi_dung(id),
 
     -- Loại giấy tờ
-    CONSTRAINT ck_giay_to_loai
-        CHECK (
-            loai_giay_to IN (
-                'CCCD',
-                'CMND',
-                'PASSPORT',
-                'GPLX',
-                'BAO_HIEM_XA_HOI',
-                'BAO_HIEM_Y_TE',
-                'KHAC'
-            )
-        ),
+    
 
     -- Trạng thái xác minh
-    CONSTRAINT ck_giay_to_trang_thai_xac_minh
-        CHECK (
-            trang_thai_xac_minh IN (
-                'chua_xac_minh',
-                'dang_xac_minh',
-                'da_xac_minh',
-                'tu_choi'
-            )
-        ),
+    
 
     -- Ngày cấp và ngày hết hạn
     CONSTRAINT ck_giay_to_ngay_cap
@@ -281,7 +253,7 @@ CREATE TABLE ket_noi_ngan_hang (
 
     -- 4. TRẠNG THÁI
     trang_thai VARCHAR(30)
-        NOT NULL DEFAULT 'cho_ket_noi',
+        NOT NULL DEFAULT '10',
 
     -- 5. THÔNG TIN ĐỒNG BỘ
     thoi_gian_dong_bo TIMESTAMPTZ,
@@ -298,18 +270,7 @@ CREATE TABLE ket_noi_ngan_hang (
         REFERENCES nguoi_dung(id),
 
     -- 8. RÀNG BUỘC TRẠNG THÁI
-    CONSTRAINT ck_ket_noi_ngan_hang_trang_thai
-        CHECK (
-            trang_thai IN (
-                'cho_ket_noi',
-                'dang_ket_noi',
-                'hoat_dong',
-                'het_han',
-                'tam_dung',
-                'loi',
-                'da_ngat'
-            )
-        ),
+    
 
     -- 9. KHÓA DUY NHẤT DÙNG ĐỂ LIÊN KẾT TÀI KHOẢN
     CONSTRAINT uq_ket_noi_ngan_hang_nguoi_dung
@@ -367,7 +328,7 @@ CREATE TABLE tai_khoan_ngan_hang (
 
     -- 4. TIỀN TỆ VÀ SỐ DƯ
     loai_tien_te VARCHAR(3)
-        NOT NULL DEFAULT 'VND',
+        NOT NULL DEFAULT '10',
 
     so_du_hien_tai NUMERIC(20,4),
     so_du_kha_dung NUMERIC(20,4),
@@ -377,7 +338,7 @@ CREATE TABLE tai_khoan_ngan_hang (
 
     -- 6. TRẠNG THÁI
     trang_thai VARCHAR(20)
-        NOT NULL DEFAULT 'hoat_dong',
+        NOT NULL DEFAULT '10',
 
     -- 7. THÔNG TIN HỆ THỐNG
     thoi_gian_tao TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -398,36 +359,7 @@ CREATE TABLE tai_khoan_ngan_hang (
         REFERENCES ket_noi_ngan_hang (
             id,
             nguoi_dung_id
-        ),
-
-    -- 10. LOẠI TÀI KHOẢN
-    CONSTRAINT ck_tai_khoan_ngan_hang_loai
-        CHECK (
-            loai_tai_khoan IN (
-                'thanh_toan',
-                'tiet_kiem',
-                'ngoai_te',
-                'tin_dung',
-                'khac'
-            )
-        ),
-
-    -- 11. TRẠNG THÁI
-    CONSTRAINT ck_tai_khoan_ngan_hang_trang_thai
-        CHECK (
-            trang_thai IN (
-                'hoat_dong',
-                'tam_dung',
-                'da_dong'
-            )
-        ),
-
-    -- 12. MÃ TIỀN TỆ
-    CONSTRAINT ck_tai_khoan_ngan_hang_tien_te
-        CHECK (
-            loai_tien_te ~ '^[A-Z]{3}$'
-        )
-);
+        ));
 
 -- Chỉ mục tài khoản ngân hàng
 CREATE INDEX idx_tai_khoan_ngan_hang_nguoi_dung
@@ -496,7 +428,7 @@ CREATE TABLE lich_su_dong_bo_ngan_hang (
 
     -- 5. TRẠNG THÁI
     trang_thai VARCHAR(20)
-        NOT NULL DEFAULT 'dang_xu_ly',
+        NOT NULL DEFAULT '10',
 
     noi_dung_loi TEXT,
 
@@ -510,26 +442,10 @@ CREATE TABLE lich_su_dong_bo_ngan_hang (
         REFERENCES ket_noi_ngan_hang(id),
 
     -- 8. LOẠI ĐỒNG BỘ
-    CONSTRAINT ck_lich_su_dong_bo_loai
-        CHECK (
-            loai_dong_bo IN (
-                'so_du',
-                'giao_dich',
-                'thong_tin_tai_khoan',
-                'toan_bo'
-            )
-        ),
+    
 
     -- 9. TRẠNG THÁI
-    CONSTRAINT ck_lich_su_dong_bo_trang_thai
-        CHECK (
-            trang_thai IN (
-                'dang_xu_ly',
-                'thanh_cong',
-                'that_bai',
-                'mot_phan'
-            )
-        ),
+    
 
     -- 10. SỐ LƯỢNG BẢN GHI
     CONSTRAINT ck_lich_su_dong_bo_so_luong
@@ -565,3 +481,84 @@ CREATE INDEX idx_lich_su_dong_bo_trang_thai
     ON lich_su_dong_bo_ngan_hang (
         trang_thai
     );
+
+-- =====================================================
+-- 6. UNIQUE SỐ ĐIỆN THOẠI
+-- =====================================================
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_nguoi_dung_so_dien_thoai
+    ON nguoi_dung (so_dien_thoai);
+
+-- =====================================================
+-- 7. OTP XÁC MINH TÀI KHOẢN
+-- Giá trị kenh (10/20/30) được kiểm tra ở BE/FE theo enum loaiOtp.
+-- =====================================================
+
+CREATE TABLE nguoi_dung_otp (
+    nguoi_dung_id BIGINT PRIMARY KEY
+        REFERENCES nguoi_dung(id) ON DELETE CASCADE,
+
+    kenh VARCHAR(10) NOT NULL,
+    ma_otp_hash CHAR(64) NOT NULL,
+    het_han_luc TIMESTAMPTZ NOT NULL,
+    gui_luc_cuoi TIMESTAMPTZ NOT NULL,
+
+    so_lan_nhap_sai SMALLINT NOT NULL DEFAULT 0
+        CHECK (so_lan_nhap_sai BETWEEN 0 AND 5),
+
+    xac_thuc_luc TIMESTAMPTZ,
+    thoi_gian_tao TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    thoi_gian_cap_nhat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- =====================================================
+-- 8. ZALO ZBS CREDENTIAL
+-- =====================================================
+
+CREATE TABLE zalo_credential (
+    id SMALLINT PRIMARY KEY CHECK (id = 1),
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
+    access_token_het_han_luc TIMESTAMPTZ NOT NULL,
+    thoi_gian_cap_nhat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- =====================================================
+-- 9. PHIÊN ĐĂNG NHẬP
+-- =====================================================
+
+CREATE TABLE nguoi_dung_phien (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nguoi_dung_id BIGINT NOT NULL
+        REFERENCES nguoi_dung(id) ON DELETE CASCADE,
+
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    het_han_luc TIMESTAMPTZ NOT NULL,
+    thoi_gian_tao TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_nguoi_dung_phien_nguoi_dung
+    ON nguoi_dung_phien (nguoi_dung_id);
+
+-- =====================================================
+-- 10. OTP ĐỔI THÔNG TIN ĐĂNG NHẬP
+-- Giá trị kenh_otp được kiểm tra ở BE/FE theo enum loaiOtp.
+-- =====================================================
+
+CREATE TABLE nguoi_dung_thay_doi_dang_nhap (
+    nguoi_dung_id BIGINT PRIMARY KEY
+        REFERENCES nguoi_dung(id) ON DELETE CASCADE,
+
+    kenh_otp VARCHAR(10) NOT NULL,
+    noi_nhan VARCHAR(254) NOT NULL,
+    du_lieu_thay_doi JSONB NOT NULL,
+    ma_otp_hash CHAR(64) NOT NULL,
+
+    het_han_luc TIMESTAMPTZ NOT NULL,
+    gui_luc_cuoi TIMESTAMPTZ NOT NULL,
+    so_lan_nhap_sai SMALLINT NOT NULL DEFAULT 0
+        CHECK (so_lan_nhap_sai BETWEEN 0 AND 5),
+
+    thoi_gian_tao TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    thoi_gian_cap_nhat TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

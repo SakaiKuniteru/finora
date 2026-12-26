@@ -1,0 +1,20 @@
+<header class="dau-trang">
+    <div class="khung">
+        <span class="thuong-hieu">Finora</span>
+        <span>Quản lý tài chính cá nhân và nhóm</span>
+    </div>
+</header>
+<main class="khung noi-dung">
+    <p class="nhan">KHỞI ĐỘNG DỰ ÁN</p>
+    <h1>Tổng quan Finora</h1>
+    <p>Trang đầu tiên của ứng dụng đã hoạt động.</p>
+    <section class="the">
+        <h2>Trạng thái PostgreSQL</h2>
+        {{#if ketNoiDuLieu}}
+            <p class="thanh-cong">Đã đọc được bảng người dùng.</p>
+            <p>Tổng số người dùng <strong>{{tongNguoiDung}}</strong></p>
+        {{else}}
+            <p class="cho">Chưa đọc được bảng người dùng. Kiểm tra PostgreSQL và cấu hình trong file .env.</p>
+        {{/if}}
+    </section>
+</main>
