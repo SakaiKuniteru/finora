@@ -69,7 +69,7 @@ async function guiYeuCau({ nguoiDungId, duLieu, loai }) {
     const user = await repository.layThongTinBaoMat(nguoiDungId);
     if (!user) throw taoLoi('Không tìm thấy tài khoản đang hoạt động', 404);
 
-    if (!xacMinhMatKhau(duLieu.password, user.password)) {
+    if (!xacMinhMatKhau(duLieu.matKhauHienTai, user.password)) {
         throw taoLoi('Mật khẩu không đúng', 401);
     }
 

@@ -35,7 +35,7 @@ async function guiOtp(nguoiDungId, kenh) {
     );
 
     if (!user || user.trang_thai !== '10') {
-        throw taoLoi('Tài khoản không tồn tại hoặc không chờ xác minh', 404);
+        throw taoLoi('Tài khoản không tồn tại hoặc đã xác minh', 404);
     }
 
     const kenhGui = kenhGuiTheoEnum[kenh];

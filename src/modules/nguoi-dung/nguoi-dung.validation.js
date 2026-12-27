@@ -197,8 +197,67 @@ const xacThucOtpSchema = z.object({
 
 const dangNhapSchema = z.object({
     tenDangNhap: z.string().trim().min(1).max(254),
-    password: z.string().min(1).max(128)
+    matKhau: z.string().min(1).max(128)
 }).strict();
+
+const quenMatKhauGuiOtpSchema = z.object({
+    username: usernameSchema,
+    email: z.string()
+        .trim()
+        .toLowerCase()
+        .email('Email không hợp lệ')
+        .max(254)
+        .optional(),
+    soDienThoai: soDienThoaiSchema.optional(),
+    loaiOtp: loaiOtpSchema.optional()
+}).strict()
+    .refine(
+        (duLieu) => Boolean(duLieu.email) !== Boolean(duLieu.soDienThoai),
+        {
+            message: 'Gửi username cùng email hoặc số điện thoại',
+            path: ['email']
+        }
+    )
+    .refine(
+        (duLieu) =>
+            !duLieu.email ||
+            duLieu.loaiOtp === undefined ||
+            duLieu.loaiOtp === '10',
+        {
+            message: 'Email luôn nhận OTP qua email (loaiOtp 10)',
+            path: ['loaiOtp']
+        }
+    )
+    .refine(
+        (duLieu) =>
+            !duLieu.soDienThoai ||
+            ['20', '30'].includes(duLieu.loaiOtp),
+        {
+            message: 'Số điện thoại cần chọn SMS (20) hoặc Zalo (30)',
+            path: ['loaiOtp']
+        }
+    )
+    .transform((duLieu) => ({
+        ...duLieu,
+        loaiOtp: duLieu.email ? '10' : duLieu.loaiOtp
+    }));
+
+const quenMatKhauXacThucSchema = z.object({
+    username: usernameSchema,
+    maOtp: z.string().regex(/^[0-9]{6}$/, 'OTP phải gồm 6 chữ số'),
+    loaiOtp: loaiOtpSchema.optional()
+}).strict();
+
+const quenMatKhauDatLaiSchema = z.object({
+    matKhau: matKhauSchema,
+    xacNhanMatKhau: z.string().min(1).max(128)
+}).strict().refine(
+    (duLieu) => duLieu.matKhau === duLieu.xacNhanMatKhau,
+    {
+        message: 'Mật khẩu xác nhận không khớp',
+        path: ['xacNhanMatKhau']
+    }
+);
 
 const themThongTinSchema = dangKySchema.pick({
     hoTen: true,
@@ -246,8 +305,15 @@ const doiThongTinDangNhapSchema = z.object({
 const doiMatKhauSchema = z.object({
     matKhauHienTai: z.string().min(1).max(128),
     matKhauMoi: dangKySchema.shape.password,
+    xacNhanMatKhauMoi: z.string().min(1).max(128),
     loaiOtp: loaiOtpSchema
-}).strict();
+}).strict().refine(
+    (duLieu) => duLieu.matKhauMoi === duLieu.xacNhanMatKhauMoi,
+    {
+        message: 'Mật khẩu xác nhận không khớp',
+        path: ['xacNhanMatKhauMoi']
+    }
+);
 
 const xacThucDoiThongTinSchema = z.object({
     maOtp: z.string().regex(/^\d{6}$/, 'OTP phải gồm 6 chữ số')
@@ -258,6 +324,9 @@ module.exports = {
     loaiOtpSchema,
     xacThucOtpSchema,
     dangNhapSchema,
+    quenMatKhauGuiOtpSchema,
+    quenMatKhauXacThucSchema,
+    quenMatKhauDatLaiSchema,
     soDienThoaiSchema,
     themThongTinSchema,
     doiThongTinDangNhapSchema,

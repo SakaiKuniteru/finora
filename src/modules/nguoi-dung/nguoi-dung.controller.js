@@ -2,12 +2,18 @@ const { enums } = require('../enum/enum.data');
 const nguoiDungService = require('./nguoi-dung.service');
 const otpService = require('./otp/otp.service');
 const authService = require('./auth/auth.service');
+const quenMatKhauService = require(
+    './quen-mat-khau/quen-mat-khau.service'
+);
 const thayDoiTaiKhoanService = require(
     './thay-doi-tai-khoan/thay-doi-tai-khoan.service'
 );
 const {
     dangKySchema,
     dangNhapSchema,
+    quenMatKhauGuiOtpSchema,
+    quenMatKhauXacThucSchema,
+    quenMatKhauDatLaiSchema,
     loaiOtpSchema,
     xacThucOtpSchema,
     themThongTinSchema,
@@ -15,6 +21,28 @@ const {
     doiMatKhauSchema,
     xacThucDoiThongTinSchema
 } = require('./nguoi-dung.validation');
+
+const COOKIE_DAT_LAI_MAT_KHAU = 'finora_reset_password';
+const COOKIE_PATH_DAT_LAI_MAT_KHAU = '/api/finora/quen-mat-khau';
+
+function layCookie(req, tenCookie) {
+    const dau = `${tenCookie}=`;
+    const cookie = (req.headers.cookie || '')
+        .split(';')
+        .map((muc) => muc.trim())
+        .find((muc) => muc.startsWith(dau));
+
+    return cookie ? cookie.slice(dau.length) : null;
+}
+
+function tuyChonCookieDatLaiMatKhau() {
+    return {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        path: COOKIE_PATH_DAT_LAI_MAT_KHAU
+    };
+}
 
 function traLoiValidation(res, ketQua, message) {
     return res.status(400).json({
@@ -28,10 +56,10 @@ function traLoiValidation(res, ketQua, message) {
 }
 
 function thongBaoGuiOtpThatBai(loaiOtp) {
-    const loaiOtp = enums.loaiOtp.find((muc) => muc.value === loaiOtp);
-    const tenKenh = loaiOtp?.name || 'kênh đã chọn';
+    const mucLoaiOtp = enums.loaiOtp.find((muc) => muc.value === loaiOtp);
+    const tenLoaiOtp = mucLoaiOtp?.name || 'loại OTP đã chọn';
 
-    return `Chưa thể gửi OTP qua ${tenKenh} lúc này`;
+    return `Chưa thể gửi OTP qua ${tenLoaiOtp} lúc này`;
 }
 
 function traLoiLoi(res, error, messageMacDinh) {
@@ -153,6 +181,23 @@ async function dangNhap(req, res) {
 
     try {
         const data = await authService.dangNhap(ketQua.data, req.ip);
+        if (data.canXacMinh) {
+            const trangThai = enums.trangThaiTaiKhoan.find(
+                (muc) => muc.value === data.trangThaiTaiKhoan
+            );
+
+            return res.status(403).json({
+                code: 1,
+                message: 'Tài khoản chưa xác minh. Hãy chọn loại OTP để xác minh trước khi đăng nhập.',
+                data: {
+                    nguoiDungId: data.nguoiDungId,
+                    trangThaiTaiKhoan: data.trangThaiTaiKhoan,
+                    tenTrangThaiTaiKhoan: trangThai?.name,
+                    loaiOtp: data.loaiOtp
+                }
+            });
+        }
+
         return res.status(200).json({
             code: 0,
             message: 'Đăng nhập thành công',
@@ -160,6 +205,134 @@ async function dangNhap(req, res) {
         });
     } catch (error) {
         return traLoiLoi(res, error, 'Chưa thể đăng nhập lúc này');
+    }
+}
+
+async function guiOtpQuenMatKhau(req, res) {
+    const ketQua = quenMatKhauGuiOtpSchema.safeParse(req.body);
+    if (!ketQua.success) {
+        return traLoiValidation(
+            res,
+            ketQua,
+            'Thông tin khôi phục mật khẩu không hợp lệ'
+        );
+    }
+
+    try {
+        const data = await quenMatKhauService.guiOtp(ketQua.data);
+        return res.status(202).json({
+            code: 0,
+            message: `OTP đặt lại mật khẩu đã được gửi qua ${data.tenLoaiOtp}`,
+            data
+        });
+    } catch (error) {
+        return traLoiLoi(
+            res,
+            error,
+            thongBaoGuiOtpThatBai(ketQua.data.loaiOtp)
+        );
+    }
+}
+
+async function xacThucQuenMatKhau(req, res) {
+    const ketQua = quenMatKhauXacThucSchema.safeParse(req.body);
+    if (!ketQua.success) {
+        return traLoiValidation(
+            res,
+            ketQua,
+            'Thông tin đặt lại mật khẩu không hợp lệ'
+        );
+    }
+
+    try {
+        const ketQuaXacThuc = await quenMatKhauService.xacThucOtp(
+            ketQua.data
+        );
+        const loaiOtp = enums.loaiOtp.find(
+            (muc) => muc.value === ketQuaXacThuc.loaiOtp
+        );
+        const thoiGianConLai = Math.max(
+            0,
+            new Date(ketQuaXacThuc.hetHanLuc).getTime() - Date.now()
+        );
+
+        res.cookie(
+            COOKIE_DAT_LAI_MAT_KHAU,
+            ketQuaXacThuc.tokenDatLaiMatKhau,
+            {
+                ...tuyChonCookieDatLaiMatKhau(),
+                maxAge: thoiGianConLai
+            }
+        );
+
+        return res.status(200).json({
+            code: 0,
+            message: 'OTP đã xác thực. Hãy gửi mật khẩu mới ở bước tiếp theo.',
+            data: {
+                loaiOtp: ketQuaXacThuc.loaiOtp,
+                tenLoaiOtp: loaiOtp?.name,
+                otpDaXacThuc: true,
+                hetHanLuc: ketQuaXacThuc.hetHanLuc
+            }
+        });
+    } catch (error) {
+        return traLoiLoi(res, error, 'Chưa thể xác thực OTP lúc này');
+    }
+}
+
+async function datLaiMatKhauQuen(req, res) {
+    const ketQua = quenMatKhauDatLaiSchema.safeParse(req.body);
+    if (!ketQua.success) {
+        return traLoiValidation(
+            res,
+            ketQua,
+            'Thông tin đặt lại mật khẩu không hợp lệ'
+        );
+    }
+
+    try {
+        const tokenDatLaiMatKhau = layCookie(
+            req,
+            COOKIE_DAT_LAI_MAT_KHAU
+        );
+        if (!tokenDatLaiMatKhau) {
+            const loi = new Error(
+                'Phiên xác thực OTP không tồn tại hoặc đã hết hạn. Hãy xác thực OTP lại.'
+            );
+            loi.statusCode = 400;
+            return traLoiLoi(res, loi, 'Không thể đặt lại mật khẩu lúc này');
+        }
+
+        const nguoiDung = await quenMatKhauService.datLaiMatKhau({
+            ...ketQua.data,
+            tokenDatLaiMatKhau
+        });
+        res.clearCookie(
+            COOKIE_DAT_LAI_MAT_KHAU,
+            tuyChonCookieDatLaiMatKhau()
+        );
+        const trangThai = enums.trangThaiTaiKhoan.find(
+            (muc) => muc.value === nguoiDung.trang_thai
+        );
+        const canXacMinh = nguoiDung.trang_thai === '10';
+
+        return res.status(200).json({
+            code: 0,
+            message: canXacMinh
+                ? 'Đặt lại mật khẩu thành công. Tài khoản vẫn cần xác minh trước khi đăng nhập.'
+                : 'Đặt lại mật khẩu thành công. Hãy đăng nhập bằng mật khẩu mới.',
+            data: {
+                id: nguoiDung.id,
+                username: nguoiDung.username,
+                trangThaiTaiKhoan: nguoiDung.trang_thai,
+                tenTrangThaiTaiKhoan: trangThai?.name,
+                canXacMinhTaiKhoan: canXacMinh,
+                thoiGianTao: nguoiDung.thoi_gian_tao,
+                thoiGianCapNhat: nguoiDung.thoi_gian_cap_nhat
+            }
+        });
+    } catch (error) {
+        return traLoiLoi(res, error, 'Chưa thể đặt lại mật khẩu lúc này');
     }
 }
 
@@ -297,6 +470,9 @@ module.exports = {
     guiOtp,
     xacThucOtp,
     dangNhap,
+    guiOtpQuenMatKhau,
+    xacThucQuenMatKhau,
+    datLaiMatKhauQuen,
     dangXuat,
     themThongTin,
     guiOtpCapNhatTaiKhoan,

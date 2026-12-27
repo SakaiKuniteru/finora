@@ -94,14 +94,14 @@ function chuanHoaSoDienThoaiDangNhap(tenDangNhap) {
     return ketQua.success ? ketQua.data : null;
 }
 
-async function dangNhap({ tenDangNhap, password }, diaChiIp) {
+async function dangNhap({ tenDangNhap, matKhau }, diaChiIp) {
     const soDienThoai = chuanHoaSoDienThoaiDangNhap(tenDangNhap);
     const nguoiDung = await repository.timNguoiDungDangNhap(
         tenDangNhap,
         soDienThoai
     );
 
-    if (!nguoiDung || nguoiDung.trang_thai !== '20') {
+    if (!nguoiDung) {
         throw taoLoi('Tên đăng nhập hoặc mật khẩu không đúng', 401);
     }
 
@@ -112,9 +112,22 @@ async function dangNhap({ tenDangNhap, password }, diaChiIp) {
         throw taoLoi('Tài khoản tạm bị khóa do đăng nhập sai nhiều lần', 429);
     }
 
-    if (!xacMinhMatKhau(password, nguoiDung.password)) {
+    if (!xacMinhMatKhau(matKhau, nguoiDung.password)) {
         await repository.tangLanDangNhapSai(nguoiDung.id);
         throw taoLoi('Tên đăng nhập hoặc mật khẩu không đúng', 401);
+    }
+
+    if (nguoiDung.trang_thai === '10') {
+        return {
+            canXacMinh: true,
+            nguoiDungId: nguoiDung.id,
+            trangThaiTaiKhoan: nguoiDung.trang_thai,
+            loaiOtp: enums.loaiOtp
+        };
+    }
+
+    if (nguoiDung.trang_thai !== '20') {
+        throw taoLoi('Tài khoản hiện không thể đăng nhập', 403);
     }
 
     const accessToken = crypto.randomBytes(512).toString('base64url');

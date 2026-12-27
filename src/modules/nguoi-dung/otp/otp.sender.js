@@ -20,12 +20,13 @@ async function guiEmail({ den, maOtp }) {
     });
 
     await transporter.sendMail({
-        from: `"Finora" <${process.env.MAIL_FROM || process.env.SMTP_USER}>`,
+        // from: `"Finora" <${process.env.MAIL_FROM || process.env.SMTP_USER}>`,\
+        from: `"FINORA" <${process.env.SMTP_USER}>`,
         to: den,
         subject: '🔐 Mã xác thực tài khoản Finora',
 
         text: `
-    Xin chào!
+    Xin chào ${hoTen}!
 
     Finora đã nhận được yêu cầu xác thực tài khoản của bạn.
 

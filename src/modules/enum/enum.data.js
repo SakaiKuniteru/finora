@@ -52,6 +52,16 @@ const enums = {
         { value: '40', name: 'Toàn bộ' }
     ],
 
+    loaiDonViCapPhuongXa: [
+        { value: '10', name: 'Phường' },
+        { value: '20', name: 'Xã' }
+    ],
+
+    loaiDonViCapTinhThanhPho: [
+        { value: '10', name: 'Thành phố trực thuộc trung ương' },
+        { value: '20', name: 'Tỉnh' }
+    ],
+
 
     // =====================================================
     // 3. TRẠNG THÁI
